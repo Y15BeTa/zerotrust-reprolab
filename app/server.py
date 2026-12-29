@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import re
 import time
+import urllib.parse
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
+import httpx
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
@@ -65,6 +68,46 @@ class SearchRequest(BaseModel):
 
 class RedTeamRequest(BaseModel):
     payload: str
+
+
+class IngestUrlRequest(BaseModel):
+    url: str
+    auto_verify: bool = True
+
+
+ALLOWED_INGEST_HOSTS = {"github.com", "www.github.com", "arxiv.org", "www.arxiv.org"}
+
+
+def _resolve_public_research_url(raw_url: str) -> tuple[str, str, str]:
+    """Validate public GitHub repo or arXiv URL (SSRF-safe allow-list) and return (download_url, filename, mime)."""
+    parsed = urllib.parse.urlparse(raw_url.strip())
+    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_INGEST_HOSTS:
+        raise HTTPException(
+            status_code=400,
+            detail="Only public https://arxiv.org/... or https://github.com/<owner>/<repo> URLs are allowed.",
+        )
+    host = (parsed.hostname or "").lower()
+    path = parsed.path.strip("/")
+
+    if "arxiv.org" in host:
+        m = re.match(r"^(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5}(?:v\d+)?)(?:\.pdf)?$", path)
+        if not m:
+            raise HTTPException(status_code=400, detail="Unrecognized arXiv URL. Example: https://arxiv.org/abs/2310.06825")
+        aid = m.group(1)
+        return (f"https://arxiv.org/pdf/{aid}.pdf", f"arxiv_{aid.replace('.', '_')}.pdf", "application/pdf")
+
+    # GitHub repo URL -> zipball of default branch
+    parts = [p for p in path.split("/") if p]
+    if len(parts) < 2:
+        raise HTTPException(status_code=400, detail="Unrecognized GitHub repo URL. Example: https://github.com/owner/repo")
+    owner, repo = parts[0], parts[1].removesuffix(".git")
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner) or not re.fullmatch(r"[A-Za-z0-9_.-]+", repo):
+        raise HTTPException(status_code=400, detail="Invalid GitHub repository owner/name.")
+    return (
+        f"https://api.github.com/repos/{owner}/{repo}/zipball",
+        f"github_{owner}_{repo}.zip",
+        "application/zip",
+    )
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -157,6 +200,12 @@ async def status(refresh: bool = False) -> dict[str, Any]:
             for c in conns.values()
         ],
         "llm_provider": llm_conn["provider"] if llm_conn else None,
+        "llm_display_name": llm_conn["display_name"] if llm_conn else None,
+        "watchdog": {
+            "enabled": True,
+            "schedule": "*/30 * * * * UTC",
+            "mode": "Fly.io Sprites native automation (scale-to-zero)",
+        },
         "box": box_summary,
         "pinecone": pc_summary,
         "history": _load_history()[:15],
@@ -203,6 +252,57 @@ async def upload_to_inbox(request: Request, file: UploadFile = File(...)) -> dic
         "uploaded": {"id": str(res.get("id", "")), "name": res.get("name", filename), "bytes": len(raw)},
         "message": f"Uploaded '{res.get('name', filename)}' to Box Inbox/ via zero-secret gateway.",
         "audit_log": audit_log.recent(25),
+    }
+
+
+@app.post("/api/ingest-url")
+async def ingest_url(request: Request, body: IngestUrlRequest) -> dict[str, Any]:
+    _enforce_rate_limit(request, is_mutation=True)
+    dl_url, filename, mime = _resolve_public_research_url(body.url)
+
+    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
+        resp = await client.get(
+            dl_url,
+            headers={"User-Agent": "ZeroTrust-ReproLab/1.0 (+Fly.io Hack-mas)"},
+        )
+        if resp.status_code >= 400:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Could not fetch public resource (HTTP {resp.status_code}). Check the URL is public.",
+            )
+        raw = resp.content
+
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Remote archive/PDF is {len(raw) / (1024*1024):.1f} MB (max 5 MB in public demo mode).",
+        )
+    if not raw:
+        raise HTTPException(status_code=400, detail="Downloaded resource was empty.")
+
+    inbox = await box_client.ensure_folder("Inbox", parent_id="0")
+    uploaded = await box_client.upload_file(str(inbox["id"]), filename, raw, mime)
+
+    triage_res = None
+    if body.auto_verify:
+        triage_res = await run_inbox_triage(
+            box_client, pinecone_client, llm_client, max_files=3, reprocess=False
+        )
+
+    return {
+        "source_url": body.url,
+        "uploaded": {
+            "id": str(uploaded.get("id", "")),
+            "name": uploaded.get("name", filename),
+            "bytes": len(raw),
+        },
+        "triage": triage_res,
+        "message": (
+            f"Fetched '{filename}' ({len(raw) / 1024:.1f} KB) into Box Inbox/ and verified inside isolated Sprite."
+            if body.auto_verify
+            else f"Fetched '{filename}' into Box Inbox/."
+        ),
+        "audit_log": audit_log.recent(30),
     }
 
 

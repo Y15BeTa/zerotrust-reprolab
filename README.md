@@ -2,14 +2,18 @@
 
 **Live Demo:** https://zerotrust-inbox-carfx.sprites.app
 
-**ZeroTrust ReproLab** is a personal zero-secret **research code & paper verification agent** running inside a hardware-isolated **Fly.io Sprite**.
+> **Don't run untrusted research code on your laptop.** Drop an untrusted arXiv paper, GitHub repo URL, or `.zip` code bundle into ZeroTrust ReproLab — a hardware-isolated **Fly.io Sprite** with **0 API keys inside the VM** audits Python ASTs & prompt injections, executes clean benchmarks to generate PNG charts back to **Box**, quarantines Trojans with live **HTTP 403** gateway proofs, and indexes verified findings in **Pinecone + DeepSeek** — plus wakes itself automatically every 30 minutes via native Fly.io Sprite `automations`.
+
+![ZeroTrust ReproLab Dashboard — Zero-Secret Fly.io Sprite with Box, Pinecone & DeepSeek Connectors](docs/v3_hero_dashboard.png)
+
+![Isolated Python Benchmark Execution, Generated PNG Chart & Live Red-Team HTTP 403 Gateway Proof](docs/v3_sandbox_chart_and_403.png)
 
 ## Try It in 60 Seconds
 
-1. Open **[ZeroTrust ReproLab Live Demo](https://zerotrust-inbox-carfx.sprites.app)** and check the top bar (`0 Secrets in Sprite`, live Box & Pinecone Sprites Connectors).
-2. Click **Seed 3 Research Bundles** to upload a runnable ML benchmark kit (`.zip`), a technical report (`.pdf`), and a Trojan supply-chain attack bundle (`.zip` with credential-theft Python + prompt injection) into Box `Inbox/`.
-3. Click **Run Isolated Verification** to watch the Sprite run Python AST auditing, execute the clean benchmark (`python -I`), render a live PNG chart (`repro_benchmark_chart.png`) & archive it to Box `Verified_Research/`, and quarantine the Trojan bundle to Box `Quarantine/`.
-4. Query **Reproducibility Knowledge Base** (Pinecone Connector) or click **Attack 3: DELETE Box Root** in the **Red-Team Proof** panel to see `0 bytes exfiltrated` + Fly.io's live `HTTP 403` gateway enforcement.
+1. Open **[ZeroTrust ReproLab Live Demo](https://zerotrust-inbox-carfx.sprites.app)** — inspect the live header (`0 Secrets in Sprite`, `24/7 Watchdog Cron`, plus Box OAuth, Pinecone, and DeepSeek Sprites Connectors).
+2. Paste any public **arXiv** or **GitHub repo** URL into the top Spotlight bar, **or** click **Seed 3 Research Bundles** → **Run Isolated Verification**.
+3. Watch the Sprite run Python AST auditing, execute the clean benchmark (`python -I`), render a live PNG chart (`repro_benchmark_chart.png`) & upload it to `Box/Verified_Research/`, and quarantine the Trojan bundle to `Box/Quarantine/`.
+4. Ask **Reproducibility Knowledge Base** (Pinecone + DeepSeek) across all papers, or click **DELETE Box Root** in **Interactive Red-Team Proof** to see `0 bytes exfiltrated` + Fly.io's live `HTTP 403` gateway enforcement.
 
 Researchers and engineers constantly receive untrusted arXiv code ZIPs, benchmark scripts, and PDFs—running them on a personal laptop risks exposing `~/.ssh`, cloud OAuth tokens, and local files. With **ZeroTrust ReproLab**, you drop any untrusted `.zip`, `.py`, or `.pdf` bundle into your **Box `Inbox/`**:
 
