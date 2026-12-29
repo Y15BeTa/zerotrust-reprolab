@@ -127,7 +127,7 @@ class ConnectorRegistry:
 
     async def get_llm_connector(self) -> dict[str, Any] | None:
         conns = await self.refresh()
-        for candidate in ("gemini", "openai", "anthropic", "zai", "together_ai"):
+        for candidate in ("gemini", "openai", "anthropic", "zai", "together_ai", "custom_api"):
             if candidate in conns:
                 return conns[candidate]
         return None
@@ -478,9 +478,15 @@ class LLMGatewayClient:
                         parts = cands[0].get("content", {}).get("parts", [])
                         return "".join(p.get("text", "") for p in parts).strip()
 
-                elif provider in ("openai", "together_ai"):
+                elif provider in ("openai", "together_ai", "custom_api"):
                     path = "/v1/chat/completions"
-                    model = "gpt-4o-mini" if provider == "openai" else "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+                    if provider == "openai":
+                        model = "gpt-4o-mini"
+                    elif provider == "together_ai":
+                        model = "meta-llama/Llama-3.3-70B-Instruct-Turbo"
+                    else:
+                        upstream = (conn.get("upstream_host") or "").lower()
+                        model = "deepseek-chat" if "deepseek" in upstream or not upstream else "deepseek-chat"
                     resp = await client.post(
                         f"{base}{path}",
                         json={
@@ -493,6 +499,20 @@ class LLMGatewayClient:
                             ],
                         },
                     )
+                    if resp.status_code == 404 and provider == "custom_api":
+                        path = "/chat/completions"
+                        resp = await client.post(
+                            f"{base}{path}",
+                            json={
+                                "model": model,
+                                "temperature": 0.2,
+                                "max_tokens": 900,
+                                "messages": [
+                                    {"role": "system", "content": system_prompt},
+                                    {"role": "user", "content": user_prompt},
+                                ],
+                            },
+                        )
                     self.audit.record(
                         provider=provider,
                         method="POST",
