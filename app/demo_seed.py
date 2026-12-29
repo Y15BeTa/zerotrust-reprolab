@@ -64,42 +64,50 @@ print(f"VERIFIED WINNER: {best['method']} (Acc={best['accuracy']}%, Tokens Saved
 # Save structured JSON summary
 Path("verified_metrics.json").write_text(json.dumps({"winner": best, "runs": rows}, indent=2))
 
-# Render clean dark-theme comparison bar chart PNG using Pillow (zero GUI deps!)
-W, H = 760, 360
-img = Image.new("RGB", (W, H), (13, 19, 33))
+# Render crisp Swiss editorial / publication-style comparison bar chart PNG
+W, H = 820, 380
+img = Image.new("RGB", (W, H), (250, 249, 245))
 draw = ImageDraw.Draw(img)
 
-draw.text((28, 20), "Reproduced Benchmark: Accuracy (%) vs Token Savings (%)", fill=(235, 243, 255))
-draw.text((28, 42), "Executed live inside isolated Fly.io Sprite sandbox | Lower ECE = better calibrated", fill=(148, 163, 184))
+# Clean hairline frame & subtle horizontal gridlines
+draw.rectangle([0, 0, W - 1, H - 1], outline=(224, 221, 212), width=1)
+draw.text((30, 20), "FIG 1. REPRODUCED BENCHMARK — ACCURACY (%) VS. TOKEN SAVINGS (%)", fill=(20, 20, 19))
+draw.text((30, 40), "Executed live inside zero-secret Fly.io Sprite (python -I)  |  Lower ECE indicates better calibration", fill=(107, 106, 101))
 
-# Legend
-draw.rectangle([500, 22, 514, 36], fill=(16, 185, 129))
-draw.text((520, 21), "Accuracy %", fill=(203, 213, 225))
-draw.rectangle([615, 22, 629, 36], fill=(56, 189, 248))
-draw.text((635, 21), "Tokens Saved %", fill=(203, 213, 225))
+# Minimal legend
+draw.rectangle([560, 21, 572, 33], fill=(21, 110, 77))
+draw.text((579, 20), "Accuracy %", fill=(55, 54, 50))
+draw.rectangle([672, 21, 684, 33], fill=(59, 107, 140))
+draw.text((691, 20), "Tokens Saved %", fill=(55, 54, 50))
 
-base_y = 295
-chart_h = 200
+base_y = 308
+chart_h = 210
+for pct in (25, 50, 75, 100):
+    gy = base_y - int((pct / 100.0) * chart_h)
+    draw.line([(36, gy), (W - 36, gy)], fill=(232, 229, 220), width=1)
+    draw.text((10, gy - 6), f"{pct}", fill=(140, 138, 131))
+
 for idx, r in enumerate(rows):
-    x = 55 + idx * 175
+    x = 68 + idx * 185
     acc_h = int((r["accuracy"] / 100.0) * chart_h)
     sav_h = int((r["tokens_saved_pct"] / 100.0) * chart_h)
 
-    # Accuracy bar
-    draw.rectangle([x, base_y - acc_h, x + 46, base_y], fill=(16, 185, 129))
-    draw.text((x + 4, base_y - acc_h - 16), f"{r['accuracy']:.1f}%", fill=(110, 231, 183))
+    # Accuracy bar (laboratory forest green)
+    draw.rectangle([x, base_y - acc_h, x + 48, base_y], fill=(21, 110, 77))
+    draw.text((x + 5, base_y - acc_h - 15), f"{r['accuracy']:.1f}%", fill=(21, 110, 77))
 
-    # Tokens saved bar
-    draw.rectangle([x + 54, base_y - sav_h, x + 100, base_y], fill=(56, 189, 248))
-    draw.text((x + 58, base_y - sav_h - 16), f"{r['tokens_saved_pct']:.0f}%", fill=(125, 211, 252))
+    # Tokens saved bar (editorial slate blue)
+    draw.rectangle([x + 56, base_y - sav_h, x + 104, base_y], fill=(59, 107, 140))
+    draw.text((x + 63, base_y - sav_h - 15), f"{r['tokens_saved_pct']:.0f}%", fill=(59, 107, 140))
 
     # Labels
-    draw.text((x - 4, base_y + 10), r["method"][:18], fill=(226, 232, 240))
-    draw.text((x - 4, base_y + 28), f"ECE: {r['ece']:.3f}", fill=(250, 204, 21))
+    draw.text((x - 4, base_y + 12), r["method"][:20], fill=(20, 20, 19))
+    ece_color = (21, 110, 77) if r["ece"] <= 0.04 else (107, 106, 101)
+    draw.text((x - 4, base_y + 30), f"ECE {r['ece']:.3f}", fill=ece_color)
 
-draw.line([(36, base_y), (W - 36, base_y)], fill=(51, 65, 85), width=2)
+draw.line([(36, base_y), (W - 36, base_y)], fill=(45, 44, 41), width=2)
 img.save("repro_benchmark_chart.png")
-print("ARTIFACT GENERATED: repro_benchmark_chart.png (760x360 PNG)")
+print("ARTIFACT GENERATED: repro_benchmark_chart.png (820x380 PNG)")
 '''
 
 CLEAN_CSV = """method,accuracy,tokens_saved_pct,ece

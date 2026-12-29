@@ -2,11 +2,11 @@
 
 **Live Demo:** https://zerotrust-inbox-carfx.sprites.app
 
-> **Don't run untrusted research code on your laptop.** Drop an untrusted arXiv paper, GitHub repo URL, or `.zip` code bundle into ZeroTrust ReproLab — a hardware-isolated **Fly.io Sprite** with **0 API keys inside the VM** audits Python ASTs & prompt injections, executes clean benchmarks to generate PNG charts back to **Box**, quarantines Trojans with live **HTTP 403** gateway proofs, and indexes verified findings in **Pinecone + DeepSeek** — plus wakes itself automatically every 30 minutes via native Fly.io Sprite `automations`.
+> **Stop running untrusted arXiv code on your laptop.** Use **Box** as a human-agent airlock: drop any untrusted research `.zip`, `.py`, `.pdf`, or paste an arXiv/GitHub URL. A hardware-isolated **Fly.io Sprite** with **0 API keys inside the VM** audits Python ASTs & prompt injections, executes clean benchmarks to plot publication-style figures straight back to **Box**, proves live that even a hijacked sandbox leaks **0 bytes** and gets **HTTP 403** from Fly.io's Box Connector Gateway, indexes verified findings into **Pinecone + DeepSeek**, and wakes automatically every 30 minutes via native Fly.io Sprite `automations`.
 
-![ZeroTrust ReproLab Dashboard — Zero-Secret Fly.io Sprite with Box, Pinecone & DeepSeek Connectors](docs/v3_hero_dashboard.png)
+![ZeroTrust ReproLab — Swiss Editorial Research Airlock & Live Generated Benchmark Figure](docs/v4_airlock_editorial.png)
 
-![Isolated Python Benchmark Execution, Generated PNG Chart & Live Red-Team HTTP 403 Gateway Proof](docs/v3_sandbox_chart_and_403.png)
+![Pinecone + DeepSeek Memory Ledger & Live Red-Team HTTP 403 Containment Lab](docs/v4_containment_lab.png)
 
 ## Try It in 60 Seconds
 

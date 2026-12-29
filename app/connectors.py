@@ -299,8 +299,13 @@ class PineconeGatewayClient:
             "X-Pinecone-Api-Version": PINECONE_API_VERSION,
         }
         t0 = time.monotonic()
+        resp: httpx.Response | None = None
         async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.request(method, url, headers=headers, json=json_body)
+            for attempt in range(2):
+                resp = await client.request(method, url, headers=headers, json=json_body)
+                if resp.status_code not in (502, 503, 504) or attempt == 1:
+                    break
+        assert resp is not None
         self.audit.record(
             provider="pinecone",
             method=method,
