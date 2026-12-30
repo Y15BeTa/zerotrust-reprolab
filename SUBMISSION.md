@@ -59,7 +59,7 @@ Official page: <https://fly.io/hackmas/>
 > I built ZeroTrust ReproLab for Fly.io's Hack-mas 2026 — a personal research-reproducibility agent that lives on a Fly.io Sprite. Drop an untrusted arXiv/GitHub bundle into Box and it audits Python ASTs, runs clean code under resource limits with zero secrets in the VM, plots figures back into Box, quarantines trojans, and proves destructive Box calls get HTTP 403 from the Connector gateway. Verified findings flow into Pinecone and are answered with citations (or an explicit "insufficient evidence" refusal): 24/24 on our eval set. 56s demo: https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0 Live demo: https://zerotrust-inbox-carfx.sprites.app/ @flydotio #Hackmas
 
 **Bluesky:**
-> ZeroTrust ReproLab — my @flydotio.bsky.social #Hackmas entry: a personal research agent on Fly.io Sprites + Box + Pinecone. Untrusted arXiv code gets AST-audited and run with 0 secrets in the VM; verified findings become cited memory. 56s demo: https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0
+> ZeroTrust ReproLab — my #Hackmas entry for Fly.io: a personal research agent on Fly.io Sprites + Box + Pinecone. Untrusted arXiv code gets AST-audited and run with 0 secrets in the VM; verified findings become cited memory. 56s demo + 46s live walkthrough: https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0
 
 **Reddit / Fly community Show & Tell:**
 > Title: ZeroTrust ReproLab — a personal research airlock on Fly.io Sprites (Box + Pinecone connectors, 0 secrets in VM)
