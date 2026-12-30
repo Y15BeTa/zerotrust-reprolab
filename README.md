@@ -1,6 +1,10 @@
 # ZeroTrust ReproLab — Fly.io Hack-mas 2026
 
-**Live Demo:** https://zerotrust-inbox-carfx.sprites.app
+[![CI](https://github.com/Y15BeTa/zerotrust-reprolab/actions/workflows/ci.yml/badge.svg)](https://github.com/Y15BeTa/zerotrust-reprolab/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/License-MIT-156e4d.svg)](LICENSE) [![Live Demo](https://img.shields.io/badge/Live%20Demo-zerotrust--inbox--carfx.sprites.app-156e4d)](https://zerotrust-inbox-carfx.sprites.app/)
+
+**A personal research-reproducibility agent that lives on a Fly.io Sprite.**  
+**Live Demo:** https://zerotrust-inbox-carfx.sprites.app  
+**Submission pack (form copy, judge path, social drafts, deadline):** [SUBMISSION.md](SUBMISSION.md)
 
 **56s narrated teaser (English TTS voice + burned-in captions):** [docs/zerotrust-reprolab-teaser.mp4](docs/zerotrust-reprolab-teaser.mp4)  
 **76s full narrated cut:** [docs/zerotrust-reprolab-teaser-full-narrated.mp4](docs/zerotrust-reprolab-teaser-full-narrated.mp4)  
@@ -111,7 +115,7 @@ uv pip install --python .venv/bin/python -r requirements-dev.txt
 .venv/bin/python -m pytest -q          # 56 tests: AST, sandbox limits, SSRF, citations, watchdog
 ```
 
-Run the citation-grounded memory evaluation against a live or local server (paces itself under the 20 req/min demo limit):
+Run the citation-grounded memory evaluation against a live or local server (paces itself under the 20 req/min demo limit (server allows 40)):
 
 ```bash
 .venv/bin/python eval/run_memory_eval.py \
@@ -121,7 +125,7 @@ Run the citation-grounded memory evaluation against a live or local server (pace
 
 ## Limitations & Notes
 
-- **Rate limiting is in-memory per process** (20 requests/min/IP, 200 write mutations/day, 5 MB upload cap). Counters reset on restart and are not shared across replicas; this is reported in `GET /api/status` under `rate_limit`.
+- **Rate limiting is in-memory per process** (40 requests/min/IP, 200 write mutations/day, 5 MB upload cap). Counters reset on restart and are not shared across replicas; this is reported in `GET /api/status` under `rate_limit`.
 - **AST scanning is a heuristic**, not a formal verifier. Resource limits bound CPU/memory/file size/time, but this is not a seccomp/gVisor kernel sandbox. The primary credential boundary is the zero-secret Sprite + out-of-band Connector gateway, not process isolation.
 - **Network namespace isolation** (`unshare -rn`) is applied only when the host kernel allows it; each execution records `network_namespace_isolated` in its isolation metadata.
 - **Single-instance JSON storage** for triage history, artifacts and watchdog runs under `/home/sprite/app/data`.

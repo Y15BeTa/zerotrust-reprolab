@@ -65,7 +65,7 @@ cap.
 
 ## 5. Availability & abuse controls
 
-- Sliding-window rate limit: 20 requests/minute/IP and 200 write mutations/day, uploads capped at
+- Sliding-window rate limit: 40 requests/minute/IP and 200 write mutations/day, uploads capped at
   5 MB. **These counters live in process memory**, reset on restart, and are not shared across
   replicas — documented in `GET /api/status` under `rate_limit`.
 - The Sprite scales to zero; the `*/30 * * * *` automation calls `POST /api/triage`, and every

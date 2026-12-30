@@ -53,7 +53,7 @@ llm_client = LLMGatewayClient(registry, audit_log)
 # Simple sliding-window rate limiter to protect public demo quota
 _ip_hits: dict[str, deque[float]] = defaultdict(deque)
 _daily_mutations: deque[float] = deque()
-MAX_PER_MIN = 20
+MAX_PER_MIN = 40
 MAX_DAILY_MUTATIONS = 200
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -65,7 +65,7 @@ def _enforce_rate_limit(request: Request, is_mutation: bool = False) -> None:
     while bucket and now - bucket[0] > 60:
         bucket.popleft()
     if len(bucket) >= MAX_PER_MIN:
-        raise HTTPException(status_code=429, detail="Rate limit reached (20 req/min). Please wait a moment.")
+        raise HTTPException(status_code=429, detail=f"Rate limit reached ({MAX_PER_MIN} req/min). Please wait a moment.")
     bucket.append(now)
 
     if is_mutation:
