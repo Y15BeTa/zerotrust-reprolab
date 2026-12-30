@@ -2,6 +2,8 @@
 
 **Live Demo:** https://zerotrust-inbox-carfx.sprites.app
 
+**77s animated teaser (captioned, silent):** [docs/zerotrust-reprolab-teaser.mp4](docs/zerotrust-reprolab-teaser.mp4)
+
 > **Stop running untrusted arXiv code on your laptop.** Use **Box** as a human-agent airlock: drop any untrusted research `.zip`, `.py`, `.pdf`, or paste an arXiv/GitHub URL. A hardware-isolated **Fly.io Sprite** with **0 API keys inside the VM** audits Python ASTs & prompt injections, executes clean benchmarks to plot publication-style figures straight back to **Box**, proves live that even a hijacked sandbox leaks **0 bytes** and gets **HTTP 403** from Fly.io's Box Connector Gateway, indexes verified findings into **Pinecone + DeepSeek**, and wakes automatically every 30 minutes via native Fly.io Sprite `automations`.
 
 ![ZeroTrust ReproLab — Swiss Editorial Research Airlock & Live Generated Benchmark Figure](docs/v4_airlock_editorial.png)
@@ -10,7 +12,7 @@
 
 ## Try It in 60 Seconds
 
-1. Open **[ZeroTrust ReproLab Live Demo](https://zerotrust-inbox-carfx.sprites.app)** — inspect the live header (`0 Secrets in Sprite`, `24/7 Watchdog Cron`, plus Box OAuth, Pinecone, and DeepSeek Sprites Connectors).
+1. Open **[ZeroTrust ReproLab Live Demo](https://zerotrust-inbox-carfx.sprites.app)** — inspect the live header (`0 Secrets in Sprite`, `Watchdog CRON */30m`, plus Box OAuth, Pinecone, and DeepSeek Sprites Connectors).
 2. Paste any public **arXiv** or **GitHub repo** URL into the top Spotlight bar, **or** click **Seed 3 Research Bundles** → **Run Isolated Verification**.
 3. Watch the Sprite run Python AST auditing, execute the clean benchmark (`python -I`), render a live PNG chart (`repro_benchmark_chart.png`) & upload it to `Box/Verified_Research/`, and quarantine the Trojan bundle to `Box/Quarantine/`.
 4. Ask **Reproducibility Knowledge Base** (Pinecone + DeepSeek) across all papers, or click **DELETE Box Root** in **Interactive Red-Team Proof** to see `0 bytes exfiltrated` + Fly.io's live `HTTP 403` gateway enforcement.
