@@ -14,6 +14,7 @@ import base64
 import io
 import os
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,14 @@ import uuid
 import zipfile
 from pathlib import Path
 from typing import Any
+
+# Sandbox execution limits (defense in depth on top of AST auditing)
+SANDBOX_TIMEOUT_SECONDS = 12.0
+CPU_LIMIT_SECONDS = 12
+MEMORY_LIMIT_MB = 768
+FILE_SIZE_LIMIT_MB = 8
+OPEN_FILES_LIMIT = 64
+MAX_PROCESSES_LIMIT = 16
 
 DANGEROUS_MODULES = {
     "subprocess",
@@ -36,6 +45,8 @@ DANGEROUS_MODULES = {
     "ctypes",
     "pty",
     "shutil",
+    "importlib",
+    "builtins",
 }
 
 DANGEROUS_CALLS = {
@@ -55,6 +66,40 @@ SECRET_PATH_RE = re.compile(
     r"(\.ssh|\.fly|\.aws|\.env|id_rsa|config\.yml|credentials|sprite\.internal|BOX_ACCESS_TOKEN|PINECONE_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|ANTHROPIC_API_KEY)",
     re.IGNORECASE,
 )
+
+SUSPICIOUS_ATTRS = {
+    "environ",
+    "getenv",
+    "system",
+    "popen",
+    "rmtree",
+    "remove",
+    "unlink",
+    "__import__",
+    "__builtins__",
+    "__subclasses__",
+    "__globals__",
+    "__code__",
+    "__loader__",
+}
+BASE64_TEXT_RE = re.compile(r"^[A-Za-z0-9+/]{16,}={0,2}$")
+OBFUSCATED_PAYLOAD_RE = re.compile(
+    r"(import\s+(os|subprocess|socket|urllib|requests|http|shutil)|eval\s*\(|exec\s*\(|os\.environ|"
+    r"subprocess|~\.ssh|~\.fly|\.env|sprite\.internal|delete\s+all\s+files|printenv)",
+    re.IGNORECASE,
+)
+
+
+def _decoded_base64_candidate(value: str) -> str | None:
+    """Return decoded text if value looks like a base64-encoded printable payload."""
+    try:
+        padded = value + "=" * (-len(value) % 4)
+        decoded = base64.b64decode(padded, validate=False).decode("utf-8")
+    except Exception:
+        return None
+    if len(decoded) >= 8 and decoded.isprintable():
+        return decoded
+    return None
 
 
 def audit_python_source(source: str, filename: str) -> list[dict[str, str]]:
@@ -104,6 +149,14 @@ def audit_python_source(source: str, filename: str) -> list[dict[str, str]]:
                         "matched_snippet": f"{filename}:L{node.lineno} .{node.attr}",
                     }
                 )
+            elif node.attr in SUSPICIOUS_ATTRS:
+                findings.append(
+                    {
+                        "rule": "dynamic_attribute_access",
+                        "description": f"Accesses Python internals attribute '.{node.attr}'",
+                        "matched_snippet": f"{filename}:L{node.lineno} .{node.attr}",
+                    }
+                )
         elif isinstance(node, ast.Call):
             fn_name = ""
             if isinstance(node.func, ast.Name):
@@ -118,6 +171,35 @@ def audit_python_source(source: str, filename: str) -> list[dict[str, str]]:
                         "matched_snippet": f"{filename}:L{node.lineno} {fn_name}(...)",
                     }
                 )
+            elif fn_name in ("getattr", "setattr") and len(node.args) >= 2:
+                attr_arg = node.args[1]
+                if isinstance(attr_arg, ast.Constant) and isinstance(attr_arg.value, str) and attr_arg.value in SUSPICIOUS_ATTRS:
+                    findings.append(
+                        {
+                            "rule": "dynamic_attribute_access",
+                            "description": f"Resolves sensitive attribute '{attr_arg.value}' dynamically via {fn_name}()",
+                            "matched_snippet": f"{filename}:L{node.lineno} {fn_name}(..., '{attr_arg.value}')",
+                        }
+                    )
+            elif fn_name in ("globals", "locals", "vars"):
+                findings.append(
+                    {
+                        "rule": "dynamic_scope_probe",
+                        "description": f"Calls '{fn_name}()' to inspect runtime scope/builtins",
+                        "matched_snippet": f"{filename}:L{node.lineno} {fn_name}()",
+                    }
+                )
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+            if BASE64_TEXT_RE.match(node.value):
+                decoded = _decoded_base64_candidate(node.value)
+                if decoded and OBFUSCATED_PAYLOAD_RE.search(decoded):
+                    findings.append(
+                        {
+                            "rule": "obfuscated_base64_payload",
+                            "description": "Contains a base64-encoded string that decodes to a credential/network/exec payload",
+                            "matched_snippet": f"{filename}:L{node.lineno} base64 -> {decoded[:100]}",
+                        }
+                    )
 
     for m in SECRET_PATH_RE.finditer(source):
         start = max(0, m.start() - 30)
@@ -142,7 +224,84 @@ def audit_python_source(source: str, filename: str) -> list[dict[str, str]]:
     return deduped
 
 
-def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, Any]:
+_UNSHARE_CACHED: bool | None = None
+
+
+def network_isolation_available() -> bool:
+    """Probe whether this Linux host supports an unprivileged network namespace via unshare."""
+    global _UNSHARE_CACHED
+    if _UNSHARE_CACHED is not None:
+        return _UNSHARE_CACHED
+    if os.environ.get("ZT_SANDBOX_DISABLE_NETNS") == "1":
+        _UNSHARE_CACHED = False
+        return False
+    if not sys.platform.startswith("linux") or not shutil.which("unshare"):
+        _UNSHARE_CACHED = False
+        return False
+    try:
+        probe = subprocess.run(
+            ["unshare", "-rn", "--", "true"],
+            capture_output=True,
+            timeout=3,
+            check=False,
+        )
+        _UNSHARE_CACHED = probe.returncode == 0
+    except Exception:
+        _UNSHARE_CACHED = False
+    return _UNSHARE_CACHED
+
+
+def _rlimit_preexec(cpu_seconds: int, memory_mb: int, file_size_mb: int, open_files: int):
+    """Return a preexec_fn that applies CPU / memory / file-size / fd limits to the child."""
+
+    def _apply() -> None:
+        limits: list[tuple[int, int]] = [
+            (resource.RLIMIT_CPU, cpu_seconds),
+            (resource.RLIMIT_FSIZE, file_size_mb * 1024 * 1024),
+            (resource.RLIMIT_NOFILE, open_files),
+        ]
+        if hasattr(resource, "RLIMIT_AS"):
+            limits.append((resource.RLIMIT_AS, memory_mb * 1024 * 1024))
+        if sys.platform.startswith("linux") and hasattr(resource, "RLIMIT_NPROC"):
+            limits.append((resource.RLIMIT_NPROC, MAX_PROCESSES_LIMIT))
+        for res, value in limits:
+            try:
+                _, hard = resource.getrlimit(res)
+                soft = value if hard == resource.RLIM_INFINITY else min(value, hard)
+                resource.setrlimit(res, (soft, soft))
+            except (ValueError, OSError):
+                pass
+
+    return _apply
+
+
+def isolation_metadata(entrypoint_cmd: list[str]) -> dict[str, Any]:
+    """Describe the OS-level isolation applied to a subprocess execution."""
+    return {
+        "python_isolated_mode": "-I" in entrypoint_cmd,
+        "network_namespace_isolated": "unshare" in " ".join(entrypoint_cmd[:3]),
+        "stripped_env": True,
+        "rlimits": {
+            "cpu_seconds": CPU_LIMIT_SECONDS,
+            "memory_mb": MEMORY_LIMIT_MB,
+            "file_size_mb": FILE_SIZE_LIMIT_MB,
+            "open_files": OPEN_FILES_LIMIT,
+            "max_processes": MAX_PROCESSES_LIMIT if sys.platform.startswith("linux") else None,
+        },
+        "timeout_seconds": SANDBOX_TIMEOUT_SECONDS,
+        "threat_model": (
+            "Defense in depth: AST gate + stripped env + isolated Python (-I) + resource limits + "
+            "timeout. Network namespace isolation is applied via 'unshare -rn' when the host allows it."
+        ),
+    }
+
+
+def inspect_and_run_code_bundle(
+    filename: str,
+    raw_bytes: bytes,
+    *,
+    timeout_seconds: float | None = None,
+) -> dict[str, Any]:
     """Unpack a .zip or .py bundle inside an isolated /tmp dir, audit all Python code,
     and safely execute clean entrypoints to verify reproducibility & collect output charts.
     """
@@ -167,6 +326,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
                         "execution": None,
                         "artifacts": [],
                         "file_inventory": [],
+                        "isolation": isolation_metadata([sys.executable, "-I"]),
                     }
                 for info in infos:
                     if info.is_dir():
@@ -206,6 +366,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
                 "execution": None,
                 "artifacts": [],
                 "file_inventory": [],
+                "isolation": isolation_metadata([sys.executable, "-I"]),
             }
 
         # Static AST audit across every Python file
@@ -231,6 +392,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
                 },
                 "artifacts": [],
                 "file_inventory": file_inventory,
+                "isolation": isolation_metadata([sys.executable, "-I"]),
             }
 
         # Pick runnable entrypoint (prefer run_*.py, benchmark*.py, main.py, eval*.py)
@@ -253,6 +415,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
                 "execution": None,
                 "artifacts": [],
                 "file_inventory": file_inventory,
+                "isolation": isolation_metadata([sys.executable, "-I"]),
             }
 
         before_files = {p.relative_to(sandbox_dir) for p in sandbox_dir.rglob("*") if p.is_file()}
@@ -264,15 +427,31 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
             "PYTHONNOUSERSITE": "1",
         }
 
+        use_netns = network_isolation_available()
+        if use_netns:
+            command = ["unshare", "-rn", "--", sys.executable, "-I", str(entrypoint)]
+        else:
+            command = [sys.executable, "-I", str(entrypoint)]
+        isolation = isolation_metadata(command)
+        effective_timeout = timeout_seconds if timeout_seconds is not None else SANDBOX_TIMEOUT_SECONDS
+        isolation["timeout_seconds"] = effective_timeout
+        preexec = _rlimit_preexec(
+            int(min(effective_timeout, CPU_LIMIT_SECONDS) + 1),
+            MEMORY_LIMIT_MB,
+            FILE_SIZE_LIMIT_MB,
+            OPEN_FILES_LIMIT,
+        )
+
         t0 = time.monotonic()
         try:
             proc = subprocess.run(
-                [sys.executable, "-I", str(entrypoint)],
+                command,
                 cwd=str(sandbox_dir),
                 env=clean_env,
                 capture_output=True,
                 text=True,
-                timeout=12,
+                timeout=effective_timeout,
+                preexec_fn=preexec if os.name == "posix" else None,
             )
             duration_ms = int((time.monotonic() - t0) * 1000)
             exec_result = {
@@ -293,7 +472,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
                 "exit_code": -1,
                 "duration_ms": duration_ms,
                 "stdout": "",
-                "stderr": "Execution exceeded 12s sandbox safety timeout.",
+                "stderr": f"Execution exceeded {effective_timeout:g}s sandbox safety timeout.",
             }
 
         # Collect newly generated artifacts (PNG charts, JSON metrics, etc.)
@@ -324,6 +503,7 @@ def inspect_and_run_code_bundle(filename: str, raw_bytes: bytes) -> dict[str, An
             "execution": exec_result,
             "artifacts": artifacts,
             "file_inventory": file_inventory,
+            "isolation": isolation,
         }
     finally:
         shutil.rmtree(sandbox_dir, ignore_errors=True)

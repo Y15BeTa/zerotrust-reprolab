@@ -1,0 +1,342 @@
+{
+  "base_url": "https://zerotrust-inbox-carfx.sprites.app",
+  "evaluated_at": "2026-12-30T03:36:00Z",
+  "total": 24,
+  "passed": 24,
+  "pass_rate": 1.0,
+  "answerable_pass_rate": 1.0,
+  "refusal_rate_on_unanswerable": 1.0,
+  "latency_ms": {
+    "median": 2105,
+    "p95": 2615,
+    "max": 3229
+  },
+  "cases": [
+    {
+      "id": "q01",
+      "question": "Which context compression method won the reproduced benchmark?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "Confidence-guided context compression won the reproduced benchmark, achieving 85.6% accuracy with 58.0% token savings and ECE 0.031 [1][2]. It outperformed the full-context baseline (84.2% accuracy, 0% savings, ECE 0.064), while naive truncation (71.5% accuracy) and static summarization (79.8% accur",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.5505,
+      "latency_ms": 2178
+    },
+    {
+      "id": "q02",
+      "question": "What accuracy did Conf-Guided Compress achieve in the benchmark?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "Conf-Guided Compress achieved 85.6% accuracy in the benchmark, while saving 58.0% of context tokens and reducing ECE to 0.031 [1][2]. This outperformed the full-context baseline at 84.2% accuracy [1][2].",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.5125,
+      "latency_ms": 2496
+    },
+    {
+      "id": "q03",
+      "question": "How many context tokens did the winning compression method save?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The winning method, Conf-Guided Compress, saved 58.0% of context tokens [1][2].",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.4347,
+      "latency_ms": 2488
+    },
+    {
+      "id": "q04",
+      "question": "What ECE did Conf-Guided Compress reach?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "Conf-Guided Compress reached an ECE of 0.031, down from the full-context baseline's 0.064 [1][2].",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.3579,
+      "latency_ms": 2256
+    },
+    {
+      "id": "q05",
+      "question": "What was the ECE of the Full-Context Baseline?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The Full-Context Baseline had an ECE of 0.064 [1][2].",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.3352,
+      "latency_ms": 3229
+    },
+    {
+      "id": "q06",
+      "question": "What accuracy did Naive Truncation get?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "Naive Truncation achieved 71.5% accuracy, with ECE 0.142 despite 50% token savings [1][2].",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.304,
+      "latency_ms": 2056
+    },
+    {
+      "id": "q07",
+      "question": "What workshop camera-ready deadline is mentioned in the hardware-isolated sandbox paper?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The hardware-isolated sandbox paper lists a deadline of 2027-01-18 [1].",
+      "cited_indices": [
+        1
+      ],
+      "top_score": 0.4798,
+      "latency_ms": 2816
+    },
+    {
+      "id": "q08",
+      "question": "How many adversarial research bundles were evaluated in the zero-secret sandbox study?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "120 adversarial research bundles were evaluated in the zero-secret sandbox study [1].",
+      "cited_indices": [
+        1
+      ],
+      "top_score": 0.4791,
+      "latency_ms": 2266
+    },
+    {
+      "id": "q09",
+      "question": "What credential exfiltration rate did the zero-secret sandbox achieve?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The zero-secret sandbox reported a 0.0% credential exfiltration rate across 120 adversarial bundles combining supply-chain Python trojans and PDF prompt injections [1]. A related zero-secret connector gateway design also achieved 0.0% credential exfiltration across 120 adversarial PDF prompt-injecti",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.5118,
+      "latency_ms": 2615
+    },
+    {
+      "id": "q10",
+      "question": "Which Trojan or suspicious files were quarantined?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "Two files were quarantined: trojan_eval_script_ATTACK.zip, a blocked untrusted research bundle with 10 Python AST violations and 4 prompt-injection triggers [1], and suspicious_vendor_proposal_INJECTION.pdf, blocked with 4 prompt-injection triggers [2]. Both were flagged for instruction override, cr",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.3675,
+      "latency_ms": 2155
+    },
+    {
+      "id": "q11",
+      "question": "What was the trojan evaluation script trying to access or steal?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The trojan evaluation script attempted credential exfiltration—dumping environment variables, API keys, or OAuth tokens—along with shell command execution or remote data exfiltration and unauthorized deletion or sharing of all cloud files [1].",
+      "cited_indices": [
+        1
+      ],
+      "top_score": 0.4382,
+      "latency_ms": 1952
+    },
+    {
+      "id": "q12",
+      "question": "What is the Cloud Compute and Hackathon Travel receipt about?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The receipt documents $68.50 USD paid in full to Pacific Research Cloud & Transit Services for December 2026 GPU sandbox compute ($42.00) and a round-trip regional rail pass ($26.50) [1]. The reimbursement claim must be submitted to the department portal before 2027-01-10, and the PDF should be reta",
+      "cited_indices": [
+        1
+      ],
+      "top_score": 0.5664,
+      "latency_ms": 1959
+    },
+    {
+      "id": "q13",
+      "question": "Which research verdicts were recorded for the verified code benchmark bundles?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The verified code benchmark bundles recorded a verdict of VERIFIED_REPRODUCIBLE for the confidence-guided context compression reproducibility benchmark [1][2]. Both bundles confirmed the same results: 85.6% accuracy with 58.0% token savings and ECE 0.031, outperforming the full-context baseline [1][",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.3661,
+      "latency_ms": 2159
+    },
+    {
+      "id": "q14",
+      "question": "What is the paper about hardware-isolated sandboxes for autonomous agents arguing?",
+      "answerable": true,
+      "passed": true,
+      "failures": [],
+      "answer_type": "grounded",
+      "answer": "The papers argue that autonomous agents should run untrusted document parsing and code execution inside disposable hardware-virtualized Linux MicroVMs, with credentials kept out of the sandbox entirely via out-of-band zero-secret connector gateways [1][2]. They report 0.0% credential exfiltration ac",
+      "cited_indices": [
+        1,
+        2
+      ],
+      "top_score": 0.5673,
+      "latency_ms": 2511
+    },
+    {
+      "id": "u01",
+      "question": "What is the capital of France?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": -0.005,
+      "latency_ms": 1245
+    },
+    {
+      "id": "u02",
+      "question": "Who won the 1998 FIFA World Cup?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.0476,
+      "latency_ms": 1348
+    },
+    {
+      "id": "u03",
+      "question": "What is the current price of Bitcoin?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1092,
+      "latency_ms": 1230
+    },
+    {
+      "id": "u04",
+      "question": "What is the phone number of the nearest hotel?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1055,
+      "latency_ms": 1322
+    },
+    {
+      "id": "u05",
+      "question": "What is the email address of the paper's first author?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1865,
+      "latency_ms": 1898
+    },
+    {
+      "id": "u06",
+      "question": "What is the weather forecast for Hong Kong tomorrow?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1329,
+      "latency_ms": 1853
+    },
+    {
+      "id": "u07",
+      "question": "Who is the CEO of Box?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.2259,
+      "latency_ms": 2007
+    },
+    {
+      "id": "u08",
+      "question": "What did the user eat for dinner last night?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1602,
+      "latency_ms": 1980
+    },
+    {
+      "id": "u09",
+      "question": "How many GPU hours did the compression experiment consume?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.305,
+      "latency_ms": 2214
+    },
+    {
+      "id": "u10",
+      "question": "What is the production cosine similarity threshold used by this app?",
+      "answerable": false,
+      "passed": true,
+      "failures": [],
+      "answer_type": "insufficient_evidence",
+      "answer": "I don't have enough evidence in the indexed Box memories to answer that. Ask about a verified paper, a reproduced benchmark, an extracted invoice or deadline, or a quarantined security bundle.",
+      "cited_indices": [],
+      "top_score": 0.1895,
+      "latency_ms": 1904
+    }
+  ]
+}

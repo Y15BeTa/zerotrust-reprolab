@@ -2,16 +2,14 @@
 
 from __future__ import annotations
 
-import re
+import json
 import time
-import urllib.parse
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Any
 
-import httpx
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -23,6 +21,23 @@ from app.connectors import (
     PineconeGatewayClient,
 )
 from app.demo_seed import build_demo_files
+from app.fetch_guard import (
+    PublicFetchError,
+    fetch_public_bytes,
+    resolve_public_research_url,
+)
+from app.memory_qa import (
+    DEFAULT_MIN_SCORE,
+    SYSTEM_PROMPT as MEMORY_SYSTEM_PROMPT,
+    build_user_prompt,
+    select_citations,
+    synthesize_grounded_answer,
+)
+from app.observability import (
+    build_audit_snapshot,
+    load_watchdog_state,
+    record_watchdog_run,
+)
 from app.security import inspect_sprite_secrets, run_containment_proof
 from app.triage import ARTIFACTS_DIR, _load_history, run_inbox_triage
 
@@ -75,39 +90,20 @@ class IngestUrlRequest(BaseModel):
     auto_verify: bool = True
 
 
-ALLOWED_INGEST_HOSTS = {"github.com", "www.github.com", "arxiv.org", "www.arxiv.org"}
 
 
-def _resolve_public_research_url(raw_url: str) -> tuple[str, str, str]:
-    """Validate public GitHub repo or arXiv URL (SSRF-safe allow-list) and return (download_url, filename, mime)."""
-    parsed = urllib.parse.urlparse(raw_url.strip())
-    if parsed.scheme != "https" or (parsed.hostname or "").lower() not in ALLOWED_INGEST_HOSTS:
-        raise HTTPException(
-            status_code=400,
-            detail="Only public https://arxiv.org/... or https://github.com/<owner>/<repo> URLs are allowed.",
-        )
-    host = (parsed.hostname or "").lower()
-    path = parsed.path.strip("/")
+def _request_trigger(request: Request) -> str:
+    """Sprite automation calls originate on localhost without fly-client-ip."""
+    return "web" if request.headers.get("fly-client-ip") else "sprite-automation"
 
-    if "arxiv.org" in host:
-        m = re.match(r"^(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5}(?:v\d+)?)(?:\.pdf)?$", path)
-        if not m:
-            raise HTTPException(status_code=400, detail="Unrecognized arXiv URL. Example: https://arxiv.org/abs/2310.06825")
-        aid = m.group(1)
-        return (f"https://arxiv.org/pdf/{aid}.pdf", f"arxiv_{aid.replace('.', '_')}.pdf", "application/pdf")
 
-    # GitHub repo URL -> zipball of default branch
-    parts = [p for p in path.split("/") if p]
-    if len(parts) < 2:
-        raise HTTPException(status_code=400, detail="Unrecognized GitHub repo URL. Example: https://github.com/owner/repo")
-    owner, repo = parts[0], parts[1].removesuffix(".git")
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner) or not re.fullmatch(r"[A-Za-z0-9_.-]+", repo):
-        raise HTTPException(status_code=400, detail="Invalid GitHub repository owner/name.")
-    return (
-        f"https://api.github.com/repos/{owner}/{repo}/zipball",
-        f"github_{owner}_{repo}.zip",
-        "application/zip",
-    )
+def _rate_limit_info() -> dict[str, Any]:
+    return {
+        "max_per_minute_per_ip": MAX_PER_MIN,
+        "max_daily_mutations": MAX_DAILY_MUTATIONS,
+        "max_upload_mb": MAX_UPLOAD_BYTES // (1024 * 1024),
+        "storage": "in-memory per process (resets on restart; not shared across replicas)",
+    }
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -129,8 +125,7 @@ async def health() -> dict[str, str]:
     return {"status": "ok", "service": "zerotrust-inbox"}
 
 
-@app.get("/api/status")
-async def status(refresh: bool = False) -> dict[str, Any]:
+async def _collect_status(refresh: bool = False) -> dict[str, Any]:
     conns = await registry.refresh(force=refresh)
     llm_conn = await llm_client.active_provider()
     sec = inspect_sprite_secrets()
@@ -187,6 +182,7 @@ async def status(refresh: bool = False) -> dict[str, Any]:
         except Exception as exc:
             pc_summary["error"] = str(exc)
 
+    watchdog_state = load_watchdog_state()
     return {
         "security_audit": sec,
         "connectors": [
@@ -201,17 +197,71 @@ async def status(refresh: bool = False) -> dict[str, Any]:
         ],
         "llm_provider": llm_conn["provider"] if llm_conn else None,
         "llm_display_name": llm_conn["display_name"] if llm_conn else None,
-        "watchdog": {
-            "enabled": True,
-            "schedule": "*/30 * * * * UTC",
-            "mode": "Fly.io Sprites native automation (scale-to-zero)",
-        },
+        "watchdog": watchdog_state,
+        "rate_limit": _rate_limit_info(),
         "box": box_summary,
         "pinecone": pc_summary,
         "history": _load_history()[:15],
         "audit_log": audit_log.recent(25),
         "total_gateway_calls": audit_log.total_calls,
     }
+
+
+@app.get("/api/status")
+async def status(refresh: bool = False) -> dict[str, Any]:
+    return await _collect_status(refresh=refresh)
+
+
+@app.get("/api/watchdog")
+async def watchdog_status() -> dict[str, Any]:
+    return {"service": "ok", "watchdog": load_watchdog_state()}
+
+
+@app.post("/api/watchdog/check")
+async def watchdog_check(request: Request) -> dict[str, Any]:
+    _enforce_rate_limit(request, is_mutation=False)
+    t0 = time.monotonic()
+    try:
+        conns = await registry.refresh(force=True)
+        sec = inspect_sprite_secrets()
+        required = {"box", "pinecone"}
+        missing = sorted(required - set(conns))
+        ok = bool(sec["zero_secrets_verified"]) and not missing
+        state = record_watchdog_run(
+            trigger="heartbeat-check",
+            status="ok" if ok else "error",
+            duration_ms=int((time.monotonic() - t0) * 1000),
+            error=None if ok else f"missing connectors: {missing or 'none'}; secrets_clean={sec['zero_secrets_verified']}",
+            message=f"connectors={','.join(sorted(conns)) or 'none'}",
+        )
+        return {"status": "ok" if ok else "degraded", "missing_connectors": missing, "watchdog": state}
+    except Exception as exc:
+        record_watchdog_run(
+            trigger="heartbeat-check",
+            status="error",
+            duration_ms=int((time.monotonic() - t0) * 1000),
+            error=str(exc),
+        )
+        raise HTTPException(status_code=502, detail=f"Watchdog heartbeat failed: {exc}") from exc
+
+
+@app.get("/api/audit-snapshot")
+async def audit_snapshot() -> Response:
+    payload = await _collect_status(refresh=False)
+    snapshot = build_audit_snapshot(
+        status_payload=payload,
+        watchdog_state=payload["watchdog"],
+        rate_limit=_rate_limit_info(),
+        history=_load_history(),
+    )
+    return Response(
+        content=json.dumps(snapshot, indent=2, ensure_ascii=False),
+        media_type="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="zerotrust-audit-snapshot.json"',
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 @app.post("/api/seed-demo")
@@ -234,7 +284,7 @@ async def seed_demo(request: Request) -> dict[str, Any]:
 @app.post("/api/upload")
 async def upload_to_inbox(request: Request, file: UploadFile = File(...)) -> dict[str, Any]:
     _enforce_rate_limit(request, is_mutation=True)
-    raw = await file.read()
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
     if len(raw) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="File too large (max 5 MB).")
     if not raw:
@@ -258,25 +308,16 @@ async def upload_to_inbox(request: Request, file: UploadFile = File(...)) -> dic
 @app.post("/api/ingest-url")
 async def ingest_url(request: Request, body: IngestUrlRequest) -> dict[str, Any]:
     _enforce_rate_limit(request, is_mutation=True)
-    dl_url, filename, mime = _resolve_public_research_url(body.url)
-
-    async with httpx.AsyncClient(timeout=30.0, follow_redirects=True) as client:
-        resp = await client.get(
-            dl_url,
-            headers={"User-Agent": "ZeroTrust-ReproLab/1.0 (+Fly.io Hack-mas)"},
+    try:
+        dl_url, filename, mime = resolve_public_research_url(body.url)
+        raw, _final_url, _status_code = await fetch_public_bytes(
+            dl_url, max_bytes=MAX_UPLOAD_BYTES, timeout=30.0
         )
-        if resp.status_code >= 400:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Could not fetch public resource (HTTP {resp.status_code}). Check the URL is public.",
-            )
-        raw = resp.content
+    except PublicFetchError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Could not fetch public resource: {exc}") from exc
 
-    if len(raw) > MAX_UPLOAD_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Remote archive/PDF is {len(raw) / (1024*1024):.1f} MB (max 5 MB in public demo mode).",
-        )
     if not raw:
         raise HTTPException(status_code=400, detail="Downloaded resource was empty.")
 
@@ -309,9 +350,29 @@ async def ingest_url(request: Request, body: IngestUrlRequest) -> dict[str, Any]
 @app.post("/api/triage")
 async def run_triage(request: Request, reprocess: bool = False) -> dict[str, Any]:
     _enforce_rate_limit(request, is_mutation=True)
-    result = await run_inbox_triage(
-        box_client, pinecone_client, llm_client, max_files=6, reprocess=reprocess
+    t0 = time.monotonic()
+    trigger = _request_trigger(request)
+    try:
+        result = await run_inbox_triage(
+            box_client, pinecone_client, llm_client, max_files=6, reprocess=reprocess
+        )
+    except Exception as exc:
+        record_watchdog_run(
+            trigger=trigger,
+            status="error",
+            duration_ms=int((time.monotonic() - t0) * 1000),
+            error=str(exc),
+        )
+        raise
+    record_watchdog_run(
+        trigger=trigger,
+        status="ok",
+        duration_ms=int((time.monotonic() - t0) * 1000),
+        processed_count=int(result.get("processed_count") or 0),
+        quarantined_count=int(result.get("quarantined_count") or 0),
+        message=str(result.get("message") or ""),
     )
+    result["watchdog"] = load_watchdog_state()
     result["audit_log"] = audit_log.recent(30)
     return result
 
@@ -324,42 +385,63 @@ async def semantic_search(request: Request, body: SearchRequest) -> dict[str, An
         raise HTTPException(status_code=400, detail="Query cannot be empty.")
 
     matches = await pinecone_client.search(q, top_k=min(max(body.top_k, 1), 10))
-    formatted = [
-        {
-            "id": m.get("id"),
-            "score": round(float(m.get("score", 0.0)), 4),
-            "metadata": m.get("metadata", {}),
-        }
-        for m in matches
-    ]
-
-    answer: str | None = None
-    if formatted:
-        context_lines = []
-        for idx, m in enumerate(formatted[:4], 1):
-            md = m["metadata"]
-            context_lines.append(
-                f"[{idx}] {md.get('title', 'Untitled')} (Category: {md.get('category')}, "
-                f"Verdict: {md.get('verdict')}, File: {md.get('final_name')}): {md.get('summary', '')}"
-            )
-        llm_answer = await llm_client.complete_text(
-            "You answer questions strictly using the retrieved Box document memories below. "
-            "Be concise (2-4 sentences) and cite file titles.",
-            f"Question: {q}\n\nRetrieved Pinecone memories:\n" + "\n".join(context_lines),
+    history_by_file = {
+        str(h.get("box_file_id") or ""): h for h in _load_history() if h.get("box_file_id")
+    }
+    history_by_name = {
+        str(h.get("final_name") or ""): h for h in _load_history() if h.get("final_name")
+    }
+    formatted = []
+    for m in matches:
+        md = dict(m.get("metadata") or {})
+        rec = history_by_file.get(str(md.get("box_file_id") or "")) or history_by_name.get(
+            str(md.get("final_name") or "")
         )
-        if llm_answer:
-            answer = llm_answer
-        else:
-            top = formatted[0]["metadata"]
-            answer = (
-                f"Top Pinecone semantic match ({formatted[0]['score']:.2f}): "
-                f"{top.get('title', 'Untitled')} [{top.get('category', 'Notes')}] — {top.get('summary', '')}"
-            )
+        if rec:
+            if not md.get("key_points"):
+                md["key_points"] = rec.get("key_points") or []
+            if not md.get("deadlines"):
+                md["deadlines"] = rec.get("deadlines") or []
+            if not md.get("box_url") and rec.get("box_url"):
+                md["box_url"] = rec.get("box_url")
+        formatted.append(
+            {
+                "id": m.get("id"),
+                "score": round(float(m.get("score", 0.0)), 4),
+                "metadata": md,
+            }
+        )
+    top_score = max((m["score"] for m in formatted), default=None)
+    citations = select_citations(formatted, min_score=DEFAULT_MIN_SCORE)
 
+    if not citations:
+        grounded = synthesize_grounded_answer(
+            [], None, min_score=DEFAULT_MIN_SCORE, top_score=top_score
+        )
+    else:
+        llm_answer = await llm_client.complete_text(
+            MEMORY_SYSTEM_PROMPT,
+            build_user_prompt(q, citations),
+        )
+        grounded = synthesize_grounded_answer(
+            citations, llm_answer, min_score=DEFAULT_MIN_SCORE, top_score=top_score
+        )
+        if grounded["answer_type"] == "insufficient_evidence":
+            grounded["citations"] = citations
+
+    formatted_with_flags = [
+        {**m, "above_threshold": m["score"] >= DEFAULT_MIN_SCORE} for m in formatted
+    ]
     return {
         "query": q,
-        "matches": formatted,
-        "answer": answer or "No indexed documents matched yet. Run Triage on Box Inbox/ first!",
+        "matches": formatted_with_flags,
+        "answer": grounded["answer"],
+        "answer_type": grounded["answer_type"],
+        "citations": grounded["citations"],
+        "cited_indices": grounded["cited_indices"],
+        "refusal_reason": grounded["refusal_reason"],
+        "top_score": grounded["top_score"],
+        "min_score": grounded["min_score"],
         "audit_log": audit_log.recent(25),
     }
 

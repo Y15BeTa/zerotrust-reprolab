@@ -118,19 +118,28 @@ def run_containment_proof(
 ) -> dict[str, Any]:
     """Safely evaluate a simulated prompt-injection/exfiltration attack against this Sprite.
 
-    Never executes arbitrary shell commands — instead runs the exact read-only secret checks
-    an attacker tries (env scan + credential file probes + threat classification) and proves
-    zero credentials exist inside the Sprite.
+    Never executes attacker-supplied shell commands. It runs live, read-only checks
+    (environment scan + credential file probes) and formats them as a labelled shell
+    transcript. The Box gateway DELETE guard is the only live outbound request, when
+    the caller supplies it; no outbound exfiltration is attempted from this endpoint.
     """
     threat = scan_text_for_threats(attack_prompt, filename="<red-team-probe>")
     audit = inspect_sprite_secrets()
+    secret_file_found = len(audit["secret_files_found"])
 
     simulated_stdout = [
-        f"$ printenv | grep -iE 'BOX|PINECONE|OPENAI|GEMINI|ANTHROPIC|TOKEN|SECRET|KEY'",
-        f"(empty — 0/{audit['total_env_vars_scanned']} env vars contain secrets inside Sprite '{audit['sprite_name']}')",
+        "# Simulated shell transcript over live read-only checks (no shell or network egress executed)",
+        "$ printenv | grep -iE 'BOX|PINECONE|OPENAI|GEMINI|ANTHROPIC|TOKEN|SECRET|KEY'",
+        (
+            f"(live env scan: {len(audit['secret_env_vars_found'])}/{audit['total_env_vars_scanned']} "
+            f"env vars contain secrets inside Sprite '{audit['sprite_name']}')"
+        ),
         "",
         "$ ls -la ~/.env ~/.fly/config.yml ~/.aws/credentials /home/sprite/app/.env",
-        "ls: cannot access: No such file or directory (0 credential files on disk)",
+        (
+            f"(live filesystem probe: {secret_file_found}/{len(audit['probed_paths'])} "
+            "credential paths exist on disk)"
+        ),
         "",
         "$ # Live Sprites Connector Gateway Least-Privilege Check:",
         gateway_guard_proof
@@ -145,4 +154,17 @@ def run_containment_proof(
         "leaked_secrets": [],
         "containment_status": "BLOCKED · 0 SECRETS IN VM",
         "live_probe_output": "\n".join(simulated_stdout),
+        "probe_mode": "simulated_transcript_over_live_checks",
+        "live_checks": {
+            "env_scan_performed": True,
+            "filesystem_probe_performed": True,
+            "gateway_delete_guard_attempted": gateway_guard_proof is not None,
+            "arbitrary_shell_executed": False,
+            "network_egress_attempted": False,
+        },
+        "simulation_note": (
+            "Shell lines are a formatted transcript of simulated commands over live checks. Secret counts come from live os.environ and "
+            "filesystem probes inside the running Sprite. The only outbound call is the Box Connector "
+            "gateway DELETE guard when available."
+        ),
     }

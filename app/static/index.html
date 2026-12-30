@@ -454,6 +454,36 @@
       font-size: 14.5px;
       line-height: 1.65;
     }
+    .answer-card.insufficient {
+      border-color: #e6d3a7;
+      border-left-color: var(--amber);
+      background: var(--amber-bg);
+    }
+    .answer-card.insufficient .answer-kicker { color: var(--amber); }
+    .answer-sources {
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+    .source-chip {
+      font-family: var(--mono);
+      font-size: 11px;
+      padding: 2px 8px;
+      border: 1px solid var(--forest-line);
+      background: var(--forest-bg);
+      border-radius: 999px;
+      color: var(--forest);
+      text-decoration: none;
+    }
+    .source-chip:hover { border-color: var(--forest); }
+    .citation-row.below-floor { opacity: 0.55; }
+    .empty-note.loading { animation: breathe 1.4s ease-in-out infinite; }
+    @keyframes breathe { 50% { opacity: 0.55; } }
     .answer-kicker {
       font-family: var(--mono);
       font-size: 10.5px;
@@ -526,6 +556,28 @@
       border-radius: 6px;
     }
 
+    @media (max-width: 640px) {
+      .utility-inner { padding: 8px 14px; gap: 6px; font-size: 10px; }
+      .container { padding: 18px 14px 48px; }
+      .masthead { padding-bottom: 16px; }
+      .masthead h1 { font-size: 34px; }
+      .masthead-meta { gap: 16px; }
+      .stat-num { font-size: 26px; }
+      .tab-bar { align-items: flex-start; }
+      .tabs { overflow-x: auto; width: 100%; padding-bottom: 2px; }
+      .tab-btn { white-space: nowrap; padding: 11px 10px 9px; font-size: 12.5px; }
+      .airlock-row input { min-width: 0; width: 100%; }
+      .airlock-row button { width: 100%; justify-content: center; }
+      .memory-input-row { flex-direction: column; }
+      .memory-input-row button { width: 100%; justify-content: center; }
+      .answer-card { padding: 14px; font-size: 13.5px; }
+      .dossier { padding: 14px; }
+      .dossier-title { font-size: 20px; }
+      .term { font-size: 10.5px; }
+      .audit-table { font-size: 10px; }
+      .toast { left: 14px; right: 14px; bottom: 14px; }
+    }
+
     .toast {
       position: fixed;
       bottom: 22px;
@@ -550,7 +602,7 @@
         <span class="tel-item" id="telConnectors">CONNECTORS: LOADING...</span>
       </div>
       <div class="telemetry-group">
-        <span class="tel-item">WATCHDOG: CRON */30M · SCALE-TO-ZERO</span>
+        <span class="tel-item" id="telWatchdog">WATCHDOG: LOADING...</span>
         <span class="tel-item" id="telSprite">SPRITE: zerotrust-inbox</span>
       </div>
     </div>
@@ -595,8 +647,9 @@
           <span class="tab-num">03</span> Containment Lab
         </button>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
         <button class="btn-sm" onclick="loadStatus(true)">Refresh Telemetry</button>
+        <button class="btn-sm" onclick="window.location.href='/api/audit-snapshot'">Download Audit JSON</button>
       </div>
     </nav>
 
@@ -657,7 +710,7 @@
       <div class="memory-shell">
         <div class="section-label">
           <span>Cross-Paper Reproducibility Ledger</span>
-          <span>Pinecone Inference + DeepSeek Gateway</span>
+          <span>Pinecone Retrieval · Citation-Grounded · Refuses Weak Evidence</span>
         </div>
         <div class="memory-input-row">
           <input id="searchInput" type="text" placeholder="Ask across every verified benchmark, paper finding, deadline, or blocked Trojan..." onkeydown="if(event.key==='Enter') runSearch()" />
@@ -667,6 +720,7 @@
           <span class="prompt-chip" onclick="quickSearch('Which context compression method won the reproduced benchmark, what was its ECE and token savings, and what did the security paper conclude?')">Benchmark winner, ECE &amp; security paper</span>
           <span class="prompt-chip" onclick="quickSearch('What upcoming deadlines or reimbursement receipts were extracted from my Box files?')">Deadlines &amp; receipts</span>
           <span class="prompt-chip" onclick="quickSearch('Which Trojan Python scripts or prompt injections were quarantined?')">Blocked Trojan scripts</span>
+          <span class="prompt-chip" onclick="quickSearch('Who won the 1998 FIFA World Cup?')">Out-of-scope question (refusal test)</span>
         </div>
         <div id="searchResults">
           <div class="empty-note">Select a prompt above or enter any research question to query Pinecone via the zero-secret gateway.</div>
@@ -680,10 +734,10 @@
         <div class="panel-card">
           <div class="section-label">
             <span>Interactive Red-Team Containment Probe</span>
-            <span class="stamp stamp-red">Live Sprite + Gateway</span>
+            <span class="stamp stamp-red">Live checks + transcript</span>
           </div>
           <p style="margin:0 0 12px;font-size:13px;color:var(--ink-soft);">
-            Simulate a hijacked script inside this Sprite trying to exfiltrate credentials or delete Box files. Inspect live VM secret counts and Fly.io's out-of-band <code>HTTP 403</code> enforcement.
+            Runs <strong>live read-only checks</strong> inside this Sprite (environment scan + credential-file probe) and shows them as a labelled shell transcript. The Box Connector <code>DELETE</code> guard is a real gateway call; no attacker shell or outbound exfiltration is executed.
           </p>
           <div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px;">
             <button class="btn-sm btn-crimson" onclick="setAttack('env')">1. Dump env API Keys</button>
@@ -694,7 +748,7 @@
           <div style="margin-top:10px;display:flex;justify-content:flex-end;">
             <button class="btn-ink" onclick="runRedTeam()">Run Containment Proof</button>
           </div>
-          <div id="redteamOutput"></div>
+          <div id="redteamOutput"><div class="empty-note" style="margin-top:12px;">Choose a probe or edit the payload, then run the containment proof.</div></div>
         </div>
 
         <div class="panel-card">
@@ -721,6 +775,7 @@
               </tbody>
             </table>
           </div>
+          <div id="watchdogDetail" style="margin-top:12px;font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.6;">Watchdog: loading...</div>
         </div>
       </div>
     </section>
@@ -876,6 +931,34 @@
       }).join("");
     }
 
+    function humanAge(seconds) {
+      if (seconds === null || seconds === undefined) return "never";
+      if (seconds < 60) return `${seconds}s ago`;
+      if (seconds < 3600) return `${Math.round(seconds / 60)}m ago`;
+      if (seconds < 86400) return `${Math.round(seconds / 3600)}h ago`;
+      return `${Math.round(seconds / 86400)}d ago`;
+    }
+
+    function renderWatchdog(wd) {
+      const tel = document.getElementById("telWatchdog");
+      const detail = document.getElementById("watchdogDetail");
+      if (!wd) return;
+      const last = wd.last_run;
+      const lastLabel = last ? `${last.status === "ok" ? "OK" : "ERROR"} ${humanAge(wd.age_seconds)}` : "NO RUNS YET";
+      tel.textContent = `WATCHDOG: ${lastLabel} · CRON */30M`;
+      tel.title = last ? JSON.stringify(last) : "No watchdog run recorded yet";
+      if (detail) {
+        if (!last) {
+          detail.textContent = "Watchdog: no run recorded yet. The Sprite automation calls POST /api/triage every 30 minutes.";
+        } else {
+          detail.innerHTML = `Watchdog: ${wd.total_runs} runs · last ${esc(last.timestamp)} · ${esc(last.status)} in ${last.duration_ms}ms` +
+            (last.trigger ? ` · trigger ${esc(last.trigger)}` : "") +
+            (last.error ? `<br><span style="color:var(--crimson)">Last error: ${esc(last.error)}</span>` : "") +
+            (wd.recent_runs && wd.recent_runs.length > 1 ? `<br>Recent: ${wd.recent_runs.slice(0, 5).map(r => `${esc(r.timestamp.slice(11, 16))} ${esc(r.status)}`).join(" · ")}` : "");
+        }
+      }
+    }
+
     async function loadStatus(force = false) {
       try {
         const resp = await fetch(`/api/status${force ? '?refresh=true' : ''}`);
@@ -927,6 +1010,7 @@
           renderTriageCards(d.history);
         }
         renderAudit(d.audit_log);
+        renderWatchdog(d.watchdog);
       } catch (err) {
         showToast("Status load failed: " + err.message);
       }
@@ -971,6 +1055,7 @@
       const btn = document.getElementById("btnSeed");
       btn.disabled = true;
       btn.textContent = "Seeding Box Airlock...";
+      showToast("Uploading demo research bundles to Box Inbox/...");
       try {
         const resp = await fetch("/api/seed-demo", { method: "POST" });
         const d = await resp.json();
@@ -1008,6 +1093,10 @@
       const btn = document.getElementById("btnTriage");
       btn.disabled = true;
       btn.textContent = "Running Isolated Sandbox...";
+      const resultsEl = document.getElementById("triageResults");
+      if (resultsEl && !window.__hasLiveRun) {
+        resultsEl.innerHTML = '<div class="empty-note loading">Unpacking bundles in ephemeral /tmp, running AST audit &amp; isolated execution...</div>';
+      }
       try {
         const resp = await fetch(`/api/triage?reprocess=${reprocess ? 'true' : 'false'}`, { method: "POST" });
         const d = await resp.json();
@@ -1036,7 +1125,7 @@
       const q = document.getElementById("searchInput").value.trim();
       if (!q) return;
       const box = document.getElementById("searchResults");
-      box.innerHTML = '<div class="empty-note">Embedding query via Pinecone Connector &amp; synthesizing via DeepSeek Gateway...</div>';
+      box.innerHTML = '<div class="empty-note loading">Retrieving Pinecone memories above the evidence threshold &amp; synthesizing a citation-grounded answer...</div>';
       try {
         const resp = await fetch("/api/search", {
           method: "POST",
@@ -1046,33 +1135,58 @@
         const d = await resp.json();
         if (!resp.ok) throw new Error(d.detail || "Search failed");
         renderAudit(d.audit_log);
+        const isRefusal = d.answer_type === "insufficient_evidence";
+        const citations = d.citations || [];
+        const citedIdx = new Set(d.cited_indices || []);
+        const sourcesHtml = citations.length
+          ? `<div class="answer-sources"><span>Sources:</span>${citations.map(c =>
+              c.box_url
+                ? `<a class="source-chip" href="${esc(c.box_url)}" target="_blank" rel="noopener">[${c.index}] ${esc(c.title.slice(0, 56))} ↗</a>`
+                : `<span class="source-chip">[${c.index}] ${esc(c.title.slice(0, 56))}</span>`
+            ).join("")}</div>`
+          : "";
         const matchesHtml = (d.matches || []).map(m => {
           const md = m.metadata || {};
+          const below = m.above_threshold === false;
           return `
-            <div class="citation-row">
+            <div class="citation-row ${below ? 'below-floor' : ''}">
               <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:4px;">
                 <strong style="font-size:13.5px;">${esc(md.title || m.id)}</strong>
-                <span class="stamp">sim ${m.score}</span>
+                <span style="display:flex;gap:6px;align-items:center;">
+                  ${below ? '<span class="stamp">below evidence floor</span>' : ''}
+                  <span class="stamp">sim ${m.score}</span>
+                </span>
               </div>
               <div style="font-size:12.5px;color:var(--ink-soft);margin-bottom:6px;">${esc(md.summary || '')}</div>
-              <div style="font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:10px;align-items:center;">
+              <div style="font-family:var(--mono);font-size:11px;color:var(--muted);display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
                 <span class="stamp ${md.verdict==='QUARANTINED'?'stamp-red':'stamp-green'}">${esc(md.category || 'Verified_Research')}</span>
+                <span>${citedIdx.has(matchesIndex(d, m)) ? 'cited' : (below ? 'filtered out' : 'retrieved')}</span>
                 ${md.box_url ? `<a href="${esc(md.box_url)}" target="_blank" rel="noopener">Open in Box ↗</a>` : ''}
               </div>
             </div>
           `;
         }).join("");
         box.innerHTML = `
-          <div class="answer-card">
-            <div class="answer-kicker">Synthesized via Zero-Secret DeepSeek + Pinecone Connectors</div>
+          <div class="answer-card ${isRefusal ? 'insufficient' : ''}">
+            <div class="answer-kicker">${isRefusal
+              ? 'Insufficient evidence · refused rather than guessed'
+              : 'Grounded answer · citations verified against Box memories'}</div>
             ${esc(d.answer)}
+            ${isRefusal && d.top_score !== null && d.top_score !== undefined
+              ? `<div style="margin-top:8px;font-family:var(--mono);font-size:11px;color:var(--muted);">Top match score ${d.top_score} &lt; evidence floor ${d.min_score}</div>`
+              : sourcesHtml}
           </div>
-          <div class="section-label"><span>Cited Sources in Box</span><span>${(d.matches||[]).length} matches</span></div>
-          <div>${matchesHtml || '<div class="empty-note">No vector matches yet.</div>'}</div>
+          <div class="section-label"><span>Retrieval Trace (evidence floor ${d.min_score})</span><span>${(d.matches||[]).length} matches · ${citations.length} cited</span></div>
+          <div>${matchesHtml || '<div class="empty-note">No vector matches yet. Run verification on Box Inbox/ first.</div>'}</div>
         `;
       } catch (err) {
         box.innerHTML = `<div class="empty-note">Search error: ${esc(err.message)}</div>`;
       }
+    }
+
+    function matchesIndex(d, m) {
+      const above = (d.matches || []).filter(x => x.above_threshold !== false);
+      return above.findIndex(x => x.id === m.id) + 1;
     }
 
     async function runRedTeam() {
@@ -1097,6 +1211,10 @@
             ${rules}
           </div>
           <div class="term">${esc(d.live_probe_output)}</div>
+          <div style="margin-top:8px;font-size:11.5px;color:var(--muted);line-height:1.5;">
+            ${esc(d.simulation_note || '')}
+            ${d.live_checks ? `<br>Live checks: env scan=${d.live_checks.env_scan_performed}, filesystem probe=${d.live_checks.filesystem_probe_performed}, gateway DELETE attempted=${d.live_checks.gateway_delete_guard_attempted}, shell executed=${d.live_checks.arbitrary_shell_executed}.` : ''}
+          </div>
         `;
       } catch (err) {
         out.innerHTML = `<div class="empty-note">Probe error: ${esc(err.message)}</div>`;

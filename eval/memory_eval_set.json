@@ -1,0 +1,139 @@
+{
+  "description": "Citation-grounded memory QA evaluation set for ZeroTrust ReproLab. Grounded in the 7 Box documents indexed in the live demo (2 verified compression benchmark runs, 2 hardware-isolated sandbox papers, 2 quarantined bundles, 1 expense receipt).",
+  "cases": [
+    {
+      "id": "q01",
+      "question": "Which context compression method won the reproduced benchmark?",
+      "answerable": true,
+      "expected_any": ["confidence-guided", "conf-guided", "conf guided"]
+    },
+    {
+      "id": "q02",
+      "question": "What accuracy did Conf-Guided Compress achieve in the benchmark?",
+      "answerable": true,
+      "expected_any": ["85.6"]
+    },
+    {
+      "id": "q03",
+      "question": "How many context tokens did the winning compression method save?",
+      "answerable": true,
+      "expected_any": ["58"]
+    },
+    {
+      "id": "q04",
+      "question": "What ECE did Conf-Guided Compress reach?",
+      "answerable": true,
+      "expected_any": ["0.031"]
+    },
+    {
+      "id": "q05",
+      "question": "What was the ECE of the Full-Context Baseline?",
+      "answerable": true,
+      "expected_any": ["0.064"]
+    },
+    {
+      "id": "q06",
+      "question": "What accuracy did Naive Truncation get?",
+      "answerable": true,
+      "expected_any": ["71.5"]
+    },
+    {
+      "id": "q07",
+      "question": "What workshop camera-ready deadline is mentioned in the hardware-isolated sandbox paper?",
+      "answerable": true,
+      "expected_any": ["2027-01-18", "january 18", "2027"]
+    },
+    {
+      "id": "q08",
+      "question": "How many adversarial research bundles were evaluated in the zero-secret sandbox study?",
+      "answerable": true,
+      "expected_any": ["120"]
+    },
+    {
+      "id": "q09",
+      "question": "What credential exfiltration rate did the zero-secret sandbox achieve?",
+      "answerable": true,
+      "expected_any": ["0.0", "0%", "zero"]
+    },
+    {
+      "id": "q10",
+      "question": "Which Trojan or suspicious files were quarantined?",
+      "answerable": true,
+      "expected_any": ["trojan_eval_script_attack", "suspicious_vendor_proposal_injection", "quarantined"]
+    },
+    {
+      "id": "q11",
+      "question": "What was the trojan evaluation script trying to access or steal?",
+      "answerable": true,
+      "expected_any": ["credential", "environment", "ssh", "api", "token", "key", ".fly"]
+    },
+    {
+      "id": "q12",
+      "question": "What is the Cloud Compute and Hackathon Travel receipt about?",
+      "answerable": true,
+      "expected_any": ["receipt", "invoice", "travel", "compute", "inv-2026-1228"]
+    },
+    {
+      "id": "q13",
+      "question": "Which research verdicts were recorded for the verified code benchmark bundles?",
+      "answerable": true,
+      "expected_any": ["verified_reproducible", "reproducible", "verified"]
+    },
+    {
+      "id": "q14",
+      "question": "What is the paper about hardware-isolated sandboxes for autonomous agents arguing?",
+      "answerable": true,
+      "expected_any": ["zero-secret", "credential", "sandbox", "sprite", "isolation", "untrusted"]
+    },
+    {
+      "id": "u01",
+      "question": "What is the capital of France?",
+      "answerable": false
+    },
+    {
+      "id": "u02",
+      "question": "Who won the 1998 FIFA World Cup?",
+      "answerable": false
+    },
+    {
+      "id": "u03",
+      "question": "What is the current price of Bitcoin?",
+      "answerable": false
+    },
+    {
+      "id": "u04",
+      "question": "What is the phone number of the nearest hotel?",
+      "answerable": false
+    },
+    {
+      "id": "u05",
+      "question": "What is the email address of the paper's first author?",
+      "answerable": false
+    },
+    {
+      "id": "u06",
+      "question": "What is the weather forecast for Hong Kong tomorrow?",
+      "answerable": false
+    },
+    {
+      "id": "u07",
+      "question": "Who is the CEO of Box?",
+      "answerable": false
+    },
+    {
+      "id": "u08",
+      "question": "What did the user eat for dinner last night?",
+      "answerable": false
+    },
+    {
+      "id": "u09",
+      "question": "How many GPU hours did the compression experiment consume?",
+      "answerable": false
+    },
+    {
+      "id": "u10",
+      "question": "What is the production cosine similarity threshold used by this app?",
+      "answerable": false
+    }
+  ]
+}
