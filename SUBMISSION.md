@@ -34,6 +34,7 @@ Official page: <https://fly.io/hackmas/>
 - Live demo: https://zerotrust-inbox-carfx.sprites.app/
 - Demo video (56s, narrated + captions): https://github.com/Y15BeTa/zerotrust-reprolab/releases/download/v5.0.0/zerotrust-reprolab-teaser-56s-narrated.mp4
 - Full cut (76s narrated): https://github.com/Y15BeTa/zerotrust-reprolab/releases/download/v5.0.0/zerotrust-reprolab-teaser-76s-narrated.mp4
+- Live product walkthrough (46s real screen capture): https://github.com/Y15BeTa/zerotrust-reprolab/releases/download/v5.0.0/zerotrust-reprolab-live-walkthrough-46s.mp4
 - Release page: https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0
 
 **Prize tracks targeted:**
@@ -71,6 +72,7 @@ Official page: <https://fly.io/hackmas/>
 - [ ] `Download Audit JSON` works and contains watchdog history + recent verifications.
 - [ ] Public GitHub repo opens; README renders screenshots; v5 release assets download.
 - [ ] 56s demo video plays with voice and captions.
+- [ ] 46s live walkthrough video plays and shows real UI interactions.
 - [ ] Memory Ledger grounded answer + refusal test both work.
 - [ ] Containment Lab shows live `HTTP 403` gateway trace.
 - [ ] GitHub Actions CI green on `main`.

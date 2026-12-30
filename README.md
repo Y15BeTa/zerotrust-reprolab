@@ -7,6 +7,7 @@
 **Submission pack (form copy, judge path, social drafts, deadline):** [SUBMISSION.md](SUBMISSION.md)
 
 **56s narrated teaser (English TTS voice + burned-in captions):** [docs/zerotrust-reprolab-teaser.mp4](docs/zerotrust-reprolab-teaser.mp4)  
+**46s real live-product walkthrough (unedited screen capture + captions):** [docs/zerotrust-reprolab-live-walkthrough.mp4](docs/zerotrust-reprolab-live-walkthrough.mp4)  
 **76s full narrated cut:** [docs/zerotrust-reprolab-teaser-full-narrated.mp4](docs/zerotrust-reprolab-teaser-full-narrated.mp4)  
 **All cuts (incl. 77s silent captioned backup):** [GitHub Release v5.0.0](https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0)
 
@@ -36,7 +37,7 @@
 - **Watchdog observability**: every `POST /api/triage` run (including the `*/30 * * * *` Sprite automation) is persisted with timestamp, status, duration, processed/quarantined counts; exposed at `GET /api/watchdog` and in the UI telemetry strip.
 - **Downloadable audit snapshot**: `GET /api/audit-snapshot` (button **Download Audit JSON**) bundles security audit, connectors, Pinecone stats, watchdog history, gateway trace and recent verifications.
 - **Tests & CI**: 56 pytest tests (`tests/`) + GitHub Actions workflow (`.github/workflows/ci.yml`), MIT `LICENSE`, and a documented threat model in [SECURITY.md](SECURITY.md).
-- **Video upgrade**: added English TTS narration and burned-in captions, plus a tightened **56s** main cut (`docs/zerotrust-reprolab-teaser.mp4`) and a 76s full cut — all cuts are attached to [GitHub Release v5.0.0](https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0).
+- **Video upgrade**: added English TTS narration and burned-in captions, a tightened **56s** main cut (`docs/zerotrust-reprolab-teaser.mp4`), a 76s full cut, and a **46s real live-product walkthrough** (`docs/zerotrust-reprolab-live-walkthrough.mp4`) — all attached to [GitHub Release v5.0.0](https://github.com/Y15BeTa/zerotrust-reprolab/releases/tag/v5.0.0).
 - **UI polish**: citation chips & refusal card in Memory Ledger, labelled real-vs-simulated Containment Lab copy, watchdog status, loading/empty states, and a responsive mobile layout (≤640 px).
 
 ## Architecture
